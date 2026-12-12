@@ -31,4 +31,5 @@ export const FONT = {
   ui: "'Roboto', 'Arial', sans-serif",
   display: "'Inter', 'Roboto', sans-serif",
   mono: "'JetBrains Mono', 'DejaVu Sans Mono', monospace",
+  brand: "'Chakra Petch', 'Inter', sans-serif",
 };

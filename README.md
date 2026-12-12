@@ -9,6 +9,27 @@ A 40-second UI motion showreel of a viewer joining the **[Cloud Codes](https://y
 - **Motion:** a CSS-3D virtual camera with velocity-based motion blur, exploded 3D UI layers, shared-element morphs (the Join button grows into the dialog, and the Buy button morphs into a spinner and then a check mark), kinetic typography, confetti physics, light sweeps, rays and film grain.
 - **Sound:** an original 120 BPM track and 26 sound effects, all synthesised from scratch in Python (no samples). Every cut, click and hit lands on the beat.
 
+## End screen (15 s)
+
+A clean end-screen clip to append to every video. Your logo draws itself and "Thanks for watching" appears. The layout then builds with a subscribe circle, your two latest uploads, and a **Become a member → JOIN** panel. A cursor clicks Subscribe and Join once, then the screen holds steady for about 11 seconds, so YouTube's clickable end-screen elements can sit on top.
+
+[![Cloud Codes end screen](out/preview/end-screen.jpg)](out/cloud-codes-end-screen.mp4)
+
+```bash
+npm run audio:endscreen    # rebuilds public/audio/endscreen-mix.wav
+npm run render:endscreen   # → out/cloud-codes-end-screen.mp4
+```
+
+**Placing YouTube's end-screen elements:** in YouTube Studio → Editor → End screen, line the elements up with the designed slots. The frame is 1920×1080.
+
+| Element | Slot | Position |
+| --- | --- | --- |
+| Video (e.g. *Best for viewer*) | WATCH NEXT frame | left 6 %, top 22 %, width 33 % |
+| Video (*Most recent upload*) | LATEST UPLOAD frame | right 6 %, top 22 %, width 33 % |
+| Subscribe | the logo circle | centred, top 23 %, about 16 % wide |
+
+Start the elements about 3 seconds into the end screen, when the layout has finished building. The thumbnails and titles come from your channel via `npm run fetch-brand`. The membership copy and perks are in `COPY` at the top of [`src/endscreen/EndScreen.tsx`](src/endscreen/EndScreen.tsx).
+
 ## Storyboard
 
 ![Storyboard](out/preview/storyboard.jpg)

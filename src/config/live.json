@@ -1,1 +1,68 @@
-{}
+{
+  "channel": {
+    "handle": "@Cloud-Codes",
+    "url": "youtube.com/@Cloud-Codes",
+    "name": "Cloud Codes",
+    "description": "Cloud Codes is dedicated to cloud engineering, AI automation, DevOps, and modern software development. Learn how to build scalable systems, automate workflows, deploy applications, and master the tools used by professional developers and cloud engineers. 🚀 Cloud Engineering ⚡ AI & Automation ☁️ DevOps & Infrastructure 💻 Software Development BUILD. SOLVE. DEPLOY.",
+    "subscribers": "46.1K subscribers",
+    "videoCount": "562 videos",
+    "link": "x.com/cloud_codes",
+    "moreLinks": "and 1 more link"
+  },
+  "videos": [
+    {
+      "title": "A New Language Says It Beats C++ and Rust by 15x (Goose)",
+      "views": "327 views",
+      "age": "2 hours ago",
+      "duration": "10:44"
+    },
+    {
+      "title": "Everyone Says \"Open Weights Are Free Speech.\" No Court Has.",
+      "views": "626 views",
+      "age": "5 hours ago",
+      "duration": "8:36"
+    },
+    {
+      "title": "Tiny Local AI Just Hit Its Tipping Point (Nanbeige 4.3)",
+      "views": "2.4K views",
+      "age": "9 hours ago",
+      "duration": "13:57"
+    },
+    {
+      "title": "Run Qwen 4 35B on a $16 CPU (No GPU Needed)",
+      "views": "6.9K views",
+      "age": "1 day ago",
+      "duration": "8:48"
+    },
+    {
+      "title": "Run a 220B AI Model on a 16 GB Gaming GPU",
+      "views": "4.5K views",
+      "age": "1 day ago",
+      "duration": "10:16"
+    },
+    {
+      "title": "Run Inkling 2 Mini in 5.4 GB of RAM on Your Laptop",
+      "views": "4K views",
+      "age": "2 days ago",
+      "duration": "10:11"
+    },
+    {
+      "title": "Qwen 4 35B vs Qwen 3.8 27B on 16GB GPU: Upgrade or Downgrade?",
+      "views": "4.7K views",
+      "age": "2 days ago",
+      "duration": "13:22"
+    },
+    {
+      "title": "Qwen 4 35B Locally: 191 Tokens/Sec on AMD",
+      "views": "4.8K views",
+      "age": "3 days ago",
+      "duration": "10:09"
+    }
+  ],
+  "fetchedAt": "2026-12-12T19:07:27+00:00",
+  "palette": [
+    "#ff9028",
+    "#f44504",
+    "#db1200"
+  ]
+}

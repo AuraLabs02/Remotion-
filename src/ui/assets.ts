@@ -16,6 +16,7 @@ const exts = (base: string) => ['png', 'jpg', 'jpeg', 'webp'].map((e) => `${base
 
 export const REAL = {
   avatar: pick(...exts('brand/avatar')),
+  mark: pick('brand/logo-mark.png'),
   banner: pick(...exts('brand/banner')),
   thumb: (i: number) => pick(...exts(`brand/thumb-${i + 1}`)),
   memberThumb: (i: number) => pick(...exts(`brand/members-${i + 1}`)),

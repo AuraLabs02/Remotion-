@@ -172,12 +172,25 @@ def fetch_channel(handle):
     info['_channelId'] = cid.group(1) if cid else None
 
     all_text = ' '.join(strings(data)) + ' ' + page
-    subs = re.search(r'([\d.,]+\s?[KMB]?)\s+subscribers', all_text)
-    if subs:
-        info['subscribers'] = f'{subs.group(1).replace(" ", "")} subscribers'
-    vids = re.search(r'([\d.,]+\s?[KMB]?)\s+videos', all_text)
-    if vids:
-        info['videoCount'] = f'{vids.group(1).replace(" ", "")} videos'
+    units = {'thousand': 'K', 'million': 'M', 'billion': 'B'}
+
+    def count(noun):
+        m = re.search(r'(\d[\d.,]*)\s?(K|M|B|thousand|million|billion)?\s+%s' % noun, all_text)
+        return f'{m.group(1)}{units.get(m.group(2) or "", m.group(2) or "")} {noun}' if m else None
+
+    if count('subscribers'):
+        info['subscribers'] = count('subscribers')
+    if count('videos'):
+        info['videoCount'] = count('videos')
+
+    # first external link shown under the description, e.g. "x.com/cloud_codes and 1 more link"
+    from urllib.parse import unquote
+
+    link = re.search(r'redirect\?[^"]*?(?:&|\\u0026)q=([^"&\\]+)', page)
+    if link:
+        info['link'] = re.sub(r'^https?://(www\.)?', '', unquote(link.group(1))).rstrip('/')
+        more = re.search(r'"suffix":\{"content":"(and \d+ more links?)"', page)
+        info['moreLinks'] = more.group(1) if more else ''
 
     avatar = meta(page, 'og:image')
     banner = None
@@ -277,12 +290,15 @@ def extract_palette(path, n=3):
             break
     if not picked:
         return None
-    # not enough distinct hues → derive neighbours from the main colour
+    # single-colour logo → a tight family of the same hue: a lighter and a deeper shade
     while len(picked) < n:
         h, s, v, _ = picked[0]
-        nh = (h + (0.09 if len(picked) == 1 else -0.08)) % 1
-        r, g, b = colorsys.hsv_to_rgb(nh, max(0.55, s), max(0.75, v))
-        picked.append((nh, s, v, (int(r * 255), int(g * 255), int(b * 255))))
+        if len(picked) == 1:
+            nh, ns, nv = (h + 0.035) % 1, s * 0.85, 1.0
+        else:
+            nh, ns, nv = (h - 0.03) % 1, min(1.0, s * 1.05), v * 0.9
+        r, g, b = colorsys.hsv_to_rgb(nh, ns, nv)
+        picked.append((nh, ns, nv, (int(r * 255), int(g * 255), int(b * 255))))
 
     def boost(rgb):
         h, s, v = colorsys.rgb_to_hsv(*(c / 255 for c in rgb))
@@ -292,6 +308,25 @@ def extract_palette(path, n=3):
     out = [boost(p[3]) for p in picked]
     # most prominent colour drives the main glow ('blue' role), the next two the accents
     return [out[1], out[0], out[2]] if len(out) >= 3 else out
+
+
+def extract_mark(avatar, out):
+    """Cut the logo off its background → transparent PNG (for draw-on animations)."""
+    try:
+        import numpy as np
+        from PIL import Image
+    except ImportError:
+        return False
+    a = np.asarray(Image.open(avatar).convert('RGB')).astype(np.float32)
+    corners = np.concatenate([a[:30, :30].reshape(-1, 3), a[-30:, -30:].reshape(-1, 3)])
+    bg = np.median(corners, axis=0)
+    dist = np.sqrt(((a - bg) ** 2).sum(axis=2))
+    alpha = np.clip((dist - 18) / 90, 0, 1)
+    rgb = bg + (a - bg) / np.maximum(alpha[..., None], 0.05)
+    rgb = np.clip(rgb, 0, 255)
+    Image.fromarray(np.dstack([rgb, alpha * 255]).astype(np.uint8), 'RGBA').save(out)
+    print(f'  ✓ {os.path.relpath(out, ROOT)} (transparent logo mark)')
+    return True
 
 
 def find_avatar():
@@ -323,6 +358,7 @@ def main():
         av = find_avatar()
         if not av:
             sys.exit('No public/brand/avatar.(png|jpg|webp) found.')
+        extract_mark(av, os.path.join(BRAND_DIR, 'logo-mark.png'))
         pal = extract_palette(av)
         if pal:
             write_live({'palette': pal})
@@ -359,6 +395,8 @@ def main():
         'fetchedAt': dt.datetime.now(dt.timezone.utc).isoformat(timespec='seconds'),
     }
     av = find_avatar()
+    if av:
+        extract_mark(av, os.path.join(BRAND_DIR, 'logo-mark.png'))
     pal = extract_palette(av) if av else None
     if pal:
         update['palette'] = pal
