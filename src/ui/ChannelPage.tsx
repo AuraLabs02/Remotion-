@@ -5,7 +5,7 @@ import {FONT, YT} from '../theme/tokens';
 import {REAL} from './assets';
 import {ChannelAvatar, ChannelBanner} from './Brand';
 import {Pill} from './Button';
-import {Icon} from './Icon';
+import {Icon, type IconName} from './Icon';
 import {ThumbnailArt} from './Thumbnail';
 import {Guide, GUIDE_W, Masthead, MASTHEAD_H, VIEWPORT} from './YouTubeChrome';
 
@@ -173,6 +173,8 @@ export type ChannelPageProps = {
   cardHover?: number;
   spotlight?: number;
   query?: string;
+  bellIcon?: IconName;
+  bellShake?: number;
 };
 
 export const ChannelPage: React.FC<ChannelPageProps> = ({
@@ -192,6 +194,8 @@ export const ChannelPage: React.FC<ChannelPageProps> = ({
   cardHover = 0,
   spotlight = 0,
   query = 'cloud codes',
+  bellIcon = 'bell',
+  bellShake = 0,
 }) => {
   const r = (start: number) => clamp((load - start) / 0.35);
   const sub = subscribeRect(subscribed);
@@ -290,7 +294,8 @@ export const ChannelPage: React.FC<ChannelPageProps> = ({
                 <Pill
                   variant={subDone ? 'tonal' : 'white'}
                   label={subDone ? 'Subscribed' : 'Subscribe'}
-                  icon={subDone ? 'bell' : undefined}
+                  icon={subDone ? bellIcon : undefined}
+                  iconRotate={bellShake}
                   trailingIcon={subDone ? 'chevronDown' : undefined}
                   width={sub.w}
                   padX={subDone ? 10 : 16}

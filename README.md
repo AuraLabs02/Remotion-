@@ -11,7 +11,12 @@ A 40-second UI motion showreel of a viewer joining the **[Cloud Codes](https://y
 
 ## End screen (15 s)
 
-A clean end-screen clip to append to every video. Your logo draws itself and "Thanks for watching" appears. The layout then builds with a subscribe circle, your two latest uploads, and a **Become a member → JOIN** panel. A cursor clicks Subscribe and Join once, then the screen holds steady for about 11 seconds, so YouTube's clickable end-screen elements can sit on top.
+A SaaS-promo-style end screen built from the real YouTube interface. The structure:
+- **0–1 s:** your logo draws itself on a Figma-style dotted canvas.
+- **1–3 s:** the real Cloud Codes channel page rises in.
+- **3–9 s:** an orange Figma "You" cursor, with selection boxes and step captions, clicks **Subscribe** → bell menu → **All**, then **Join** → the membership dialog → *Welcome to the membership!*
+- **9–10 s:** the UI lifts off the page and snaps into an end-screen layout: "Thanks for watching.", the channel card with Subscribe and Join, member perks, and your two latest uploads.
+- **10–15 s:** the layout holds perfectly still, so YouTube's clickable elements can sit on top.
 
 [![Cloud Codes end screen](out/preview/end-screen.jpg)](out/cloud-codes-end-screen.mp4)
 
@@ -20,15 +25,15 @@ npm run audio:endscreen    # rebuilds public/audio/endscreen-mix.wav
 npm run render:endscreen   # → out/cloud-codes-end-screen.mp4
 ```
 
-**Placing YouTube's end-screen elements:** in YouTube Studio → Editor → End screen, line the elements up with the designed slots. The frame is 1920×1080.
+**Placing YouTube's end-screen elements:** in YouTube Studio → Editor → End screen, start the elements at **0:10** of this clip. The frame is 1920×1080.
 
-| Element | Slot | Position |
+| Element | Place it over | Position |
 | --- | --- | --- |
-| Video (e.g. *Best for viewer*) | WATCH NEXT frame | left 6 %, top 22 %, width 33 % |
-| Video (*Most recent upload*) | LATEST UPLOAD frame | right 6 %, top 22 %, width 33 % |
-| Subscribe | the logo circle | centred, top 23 %, about 16 % wide |
+| Subscribe | the round logo in the channel card | about 8 % from the left, 50 % from the top |
+| Video (e.g. *Best for viewer*) | the WATCH NEXT thumbnail | right column, top |
+| Video (*Most recent upload*) | the LATEST UPLOAD thumbnail | right column, bottom |
 
-Start the elements about 3 seconds into the end screen, when the layout has finished building. The thumbnails and titles come from your channel via `npm run fetch-brand`. The membership copy and perks are in `COPY` at the top of [`src/endscreen/EndScreen.tsx`](src/endscreen/EndScreen.tsx).
+Everything comes from the channel via `npm run fetch-brand`: avatar, banner, thumbnails, titles, views, subscriber count and link. The membership level, price and perks shown in the dialog are in `MEMBERSHIP` in [`src/endscreen/youtube.tsx`](src/endscreen/youtube.tsx).
 
 ## Storyboard
 

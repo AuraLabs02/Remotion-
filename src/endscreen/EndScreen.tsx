@@ -1,142 +1,237 @@
 import React from 'react';
-import {AbsoluteFill, Audio, Img, random, staticFile, useCurrentFrame} from 'remotion';
+import {AbsoluteFill, Audio, staticFile, useCurrentFrame} from 'remotion';
 import {CHANNEL, VIDEOS} from '../config/channel';
-import {Shockwave, Sparkles, Star4} from '../fx/Particles';
-import {clamp, EASE, kf, lerp, springAt, SPRING} from '../lib/motion';
-import {FONT} from '../theme/tokens';
-import {REAL} from '../ui/assets';
-import {ClickRing, Cursor, cursorAt} from '../ui/Cursor';
-import {Icon, type IconName} from '../ui/Icon';
+import {Confetti, Sparkles} from '../fx/Particles';
+import {Camera, type CamKey, Place, useCamera} from '../lib/camera';
+import {clamp, EASE, kf, lerp} from '../lib/motion';
+import {FONT, YT} from '../theme/tokens';
+import {ChannelAvatar} from '../ui/Brand';
+import {Pill} from '../ui/Button';
+import {CP, cardRect, ChannelPage, joinRect, subscribeRect} from '../ui/ChannelPage';
+import {cursorAt} from '../ui/Cursor';
+import {Icon} from '../ui/Icon';
+import {BROWSER_BAR_H, BrowserFrame, VIEWPORT} from '../ui/YouTubeChrome';
+import {Callout, DotCanvas, FigmaCursor, FrameLabel, ORANGE, ORANGE_HI, SelectionBox} from './figma';
 import {LogoDraw} from './LogoDraw';
+import {JOIN_SHEET, JOIN_SHEET_BTN, JoinSheet, NOTIFY_MENU, NotifyMenu, YTVideoCard} from './youtube';
 
-// 15-second YouTube end screen for Cloud Codes.
-// Layout follows YouTube's end-screen grid so the real interactive elements
-// (video cards + Subscribe) can be placed exactly over the designed slots.
+// 15-second end screen, SaaS-promo style: the real YouTube channel page on a
+// Figma canvas → Subscribe → bell → Join → membership → the UI lifts off the
+// page and snaps into the end-screen layout, which holds still (5 s) so
+// YouTube's clickable end-screen elements can sit exactly on top.
 
 export const END_FPS = 30;
 export const END_DURATION = 450;
 
-export const COPY = {
-  thanks: 'THANKS FOR WATCHING',
-  tagline: ['BUILD.', 'SOLVE.', 'DEPLOY.'],
-  watchNext: 'WATCH NEXT',
-  latest: 'LATEST UPLOAD',
-  subscribe: 'SUBSCRIBE',
-  subscribed: 'SUBSCRIBED',
-  memberTitle: 'BECOME A MEMBER',
-  memberSub: 'Support Cloud Codes and unlock member perks',
-  perks: [
-    {icon: 'badge' as IconName, text: 'Loyalty badges'},
-    {icon: 'emoji' as IconName, text: 'Custom emoji'},
-    {icon: 'video' as IconName, text: 'Members-only content'},
-  ],
-  join: 'JOIN',
-  joinHint: 'Tap JOIN under the video',
+// ── world: the browser sits centred at world (0,0) ───────────────────
+const P = (x: number, y: number) => ({x: x - VIEWPORT.w / 2, y: y - (VIEWPORT.h + BROWSER_BAR_H) / 2 + BROWSER_BAR_H});
+const SUB0 = subscribeRect(0);
+const SUB1 = subscribeRect(1);
+const JOIN1 = joinRect(1);
+const SUB_C = P(SUB0.x + SUB0.w / 2, SUB0.y + SUB0.h / 2);
+const CHEVRON = P(SUB1.x + SUB1.w - 20, SUB1.y + SUB1.h / 2);
+const JOIN_C = P(JOIN1.x + JOIN1.w / 2, JOIN1.y + JOIN1.h / 2);
+const MENU_TL = P(SUB1.x, SUB1.y + SUB1.h + 6);
+const ALL_ITEM = {x: MENU_TL.x + 70, y: MENU_TL.y + 8 + 22};
+const SHEET_C = P(VIEWPORT.w / 2, VIEWPORT.h / 2);
+const SHEET_TL = {x: SHEET_C.x - JOIN_SHEET.w / 2, y: SHEET_C.y - JOIN_SHEET.h / 2};
+const SHEET_BTN_C = {x: SHEET_TL.x + JOIN_SHEET_BTN.x + JOIN_SHEET_BTN.w / 2, y: SHEET_TL.y + JOIN_SHEET_BTN.y + JOIN_SHEET_BTN.h / 2};
+
+// transition camera: flat, zoom Z0 at world (0,0) → screen = page·Z0 + offset
+const Z0 = 0.92;
+const toScreen = (px: number, py: number) => ({x: (px - VIEWPORT.w / 2) * Z0 + 960, y: (py - 427) * Z0 + 540});
+
+// ── final end-screen layout (screen px) ──────────────────────────────
+const FINAL = {
+  card: {x: 120, y: 500, w: 920, h: 250},
+  avatar: {x: 160, y: 540, d: 170},
+  name: {x: 366, y: 546, size: 40},
+  meta: {x: 366, y: 600, size: 21},
+  sub: {x: 366, y: 652, w: 140, h: 50},
+  join: {x: 518, y: 652, w: 89, h: 50},
+  v1: {x: 1220, y: 140, w: 560},
+  v2: {x: 1220, y: 596, w: 560},
 };
 
-// Palette sampled from the channel logo and banner.
-const C = {
-  orange: '#f04304',
-  orangeHi: '#ff6a2b',
-  orangeDeep: '#c43400',
-  ink: '#0a0a0b',
-  panel: '#141416',
-  line: 'rgba(255,255,255,0.10)',
-  text: '#f2f2f3',
-  muted: '#9b9ba3',
-};
-
-const rgba = (hex: string, a: number) => {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-};
-
-// ── layout (1920×1080) ───────────────────────────────────────────────
-export const SLOTS = [
-  {x: 120, y: 236, w: 640, h: 360, label: COPY.watchNext, video: 0},
-  {x: 1160, y: 236, w: 640, h: 360, label: COPY.latest, video: 1},
-];
-export const CIRCLE = {x: 960, y: 404, d: 300};
-const SUB_BTN = {x: 960, y: 618, w: 316, h: 66};
-const PANEL = {x: 120, y: 724, w: 1680, h: 232};
-const JOIN_BTN = {x: 1468, y: 774, w: 292, h: 88};
-
-// ── timeline (frames) ────────────────────────────────────────────────
+// ── timeline (frames, beats every 15 from frame 26) ──────────────────
 const T = {
-  drawCloud: [3, 29],
-  drawGlyph: [25, 37],
-  hit: 36,
-  move: [50, 72],
-  ring: [60, 84],
-  header: 62,
-  slots: 68,
-  subBtn: 82,
-  panel: 92,
-  subClick: 126,
-  joinClick: 186,
-  fadeOut: 438,
+  logo: [0, 26],
+  rise: [24, 46],
+  load: [30, 50],
+  subClick: 86,
+  menuClick: 101,
+  allClick: 116,
+  joinClick: 161,
+  sheetClick: 206,
+  success: 221,
+  close: 246,
+  fly: 262,
+  land: 296,
 };
+
+const CAM: CamKey[] = [
+  {t: 0, x: 0, y: 0, zoom: Z0, persp: 2400},
+  {t: 48, x: 0, y: 0, zoom: Z0},
+  {t: 76, x: SUB_C.x, y: SUB_C.y, zoom: 2.3, ry: -5, ease: EASE.inOutStrong},
+  {t: 100, x: SUB_C.x + 14, y: SUB_C.y + 40, zoom: 2.36, ry: -3, ease: EASE.inOut},
+  {t: 126, x: SUB_C.x + 24, y: SUB_C.y + 46, zoom: 2.36, ry: -2, ease: EASE.linear},
+  {t: 148, x: JOIN_C.x, y: JOIN_C.y, zoom: 2.3, ry: 4, ease: EASE.inOutStrong},
+  {t: 161, x: JOIN_C.x + 6, y: JOIN_C.y + 4, zoom: 2.42, ry: 3, ease: EASE.linear},
+  {t: 182, x: SHEET_C.x - 250, y: SHEET_C.y + 10, zoom: 1.32, ry: -3, ease: EASE.out},
+  {t: 238, x: SHEET_C.x - 230, y: SHEET_C.y + 30, zoom: 1.4, ry: -2, ease: EASE.linear},
+  {t: T.fly, x: 0, y: 0, zoom: Z0, ry: 0, ease: EASE.inOutStrong},
+];
+
+const CURSOR = [
+  {t: 52, x: 380, y: 330},
+  {t: 80, x: SUB_C.x + 8, y: SUB_C.y + 6, ease: EASE.outSoft},
+  {t: 90, x: SUB_C.x + 8, y: SUB_C.y + 6},
+  {t: 99, x: CHEVRON.x, y: CHEVRON.y + 4, ease: EASE.inOut},
+  {t: 104, x: CHEVRON.x, y: CHEVRON.y + 4},
+  {t: 113, x: ALL_ITEM.x, y: ALL_ITEM.y, ease: EASE.inOut},
+  {t: 120, x: ALL_ITEM.x, y: ALL_ITEM.y},
+  {t: 150, x: JOIN_C.x + 4, y: JOIN_C.y + 6, ease: EASE.inOut},
+  {t: 165, x: JOIN_C.x + 4, y: JOIN_C.y + 6},
+  {t: 180, x: JOIN_C.x + 140, y: JOIN_C.y + 160, ease: EASE.inOut},
+  {t: 200, x: SHEET_BTN_C.x + 40, y: SHEET_BTN_C.y + 4, ease: EASE.inOut},
+  {t: 212, x: SHEET_BTN_C.x + 40, y: SHEET_BTN_C.y + 4},
+  {t: 246, x: SHEET_BTN_C.x + 260, y: SHEET_BTN_C.y + 160, ease: EASE.inOut},
+];
+
+const press = (f: number, at: number) => kf(f, [at - 3, at, at + 5], [0, 1, 0]);
 
 export const EndScreen: React.FC = () => {
   const f = useCurrentFrame();
+  const cam = useCamera(CAM);
 
-  const intro = EASE.out(clamp(f / 10));
-  const cloud = EASE.inOut(clamp((f - T.drawCloud[0]) / (T.drawCloud[1] - T.drawCloud[0])));
-  const glyph = EASE.out(clamp((f - T.drawGlyph[0]) / (T.drawGlyph[1] - T.drawGlyph[0])));
-  const hit = Math.exp(-Math.max(0, f - T.hit) / 6) * (f >= T.hit ? 1 : 0);
-  const move = EASE.inOutStrong(clamp((f - T.move[0]) / (T.move[1] - T.move[0])));
+  // ── page state
+  const load = clamp((f - T.load[0]) / (T.load[1] - T.load[0]));
+  const subOn = EASE.inOut(clamp((f - T.subClick - 2) / 9)) * (1 - EASE.inOut(clamp((f - 238) / 10)));
+  const bellShake = f >= T.allClick + 2 && f < T.allClick + 34 ? Math.sin((f - T.allClick - 2) * 1.15) * Math.exp(-(f - T.allClick - 2) / 10) * 24 : 0;
+  const menuOpen = f < T.allClick ? EASE.out(clamp((f - T.menuClick) / 8)) : 1 - EASE.in(clamp((f - T.allClick - 2) / 7));
+  const morph = EASE.out(clamp((f - T.joinClick - 1) / 16));
+  const sheetAppear = clamp((f - T.joinClick - 4) / 28);
+  const sheetOut = EASE.in(clamp((f - T.close) / 10));
+  const scrim = kf(f, [T.joinClick, T.joinClick + 12, T.close, T.close + 10], [0, 0.6, 0.6, 0]);
+  const pageOut = EASE.inOut(clamp((f - T.fly) / 10));
+  const rise = EASE.outSoft(clamp((f - T.rise[0]) / (T.rise[1] - T.rise[0])));
 
-  // logo: centre stage (420px) → inside the subscribe circle (same framing as the avatar)
-  const logoSize = lerp(430, CIRCLE.d, move);
-  const logoX = lerp(960, CIRCLE.x, move);
-  const logoY = lerp(470, CIRCLE.y, move);
-  // dark disc grows in behind the moving logo; the avatar art itself appears only once
-  // the drawn logo sits exactly on top of it, so the hand-over is seamless
-  const avatarIn = clamp((f - T.move[0] - 4) / 14);
-  const avatarArt = clamp((f - T.move[1]) / 4);
-  const markOut = clamp((f - T.move[1] - 2) / 4);
+  // morph clip: Join button → sheet
+  const jx = P(JOIN1.x, JOIN1.y);
+  const clip = {
+    l: lerp(jx.x - SHEET_TL.x, 0, morph),
+    t: lerp(jx.y - SHEET_TL.y, 0, morph),
+    w: lerp(JOIN1.w, JOIN_SHEET.w, morph),
+    h: lerp(JOIN1.h, JOIN_SHEET.h, morph),
+  };
 
-  const fade = 1 - clamp((f - T.fadeOut) / (END_DURATION - T.fadeOut));
-  const beat = f >= T.hit ? Math.exp(-(((f - T.hit) % 15) / 15) * 4) : 0;
+  // ── cursor (world)
+  const cur = cursorAt(CURSOR, f);
+  const curPress = Math.max(press(f, T.subClick), press(f, T.menuClick), press(f, T.allClick), press(f, T.joinClick), press(f, T.sheetClick));
+  const curOpacity = kf(f, [52, 58, 240, 250], [0, 1, 1, 0]);
+  const k = 1 / cam(f).zoom; // keeps overlays at constant screen size
 
   return (
-    <AbsoluteFill style={{background: C.ink, overflow: 'hidden'}}>
-      <AbsoluteFill style={{opacity: intro * fade}}>
-        <Background f={f} beat={beat} />
+    <AbsoluteFill style={{background: '#0b0b0c', overflow: 'hidden'}}>
+      <AbsoluteFill
+        style={{
+          background: `radial-gradient(ellipse 50% 45% at 18% 12%, rgba(240,67,4,0.16) 0%, rgba(240,67,4,0) 70%), radial-gradient(ellipse 45% 40% at 88% 92%, rgba(240,67,4,0.12) 0%, rgba(240,67,4,0) 70%)`,
+        }}
+      />
+      <Camera keys={CAM} id="es" frame={f} handheld={0} motionBlur={0.6}>
+        <DotCanvas opacity={clamp(f / 12)} />
+        {f < T.fly + 14 ? (
+          <Place
+            w={VIEWPORT.w}
+            h={VIEWPORT.h + BROWSER_BAR_H}
+            y={(1 - rise) * 640}
+            rx={(1 - rise) * 26}
+            flat
+            style={{opacity: clamp(rise * 1.6) * (1 - pageOut), filter: pageOut > 0 ? `blur(${pageOut * 8}px)` : undefined}}
+          >
+            <FrameLabel x={0} y={0} text={`YouTube — ${CHANNEL.name}`} opacity={kf(f, [36, 44, 58, 64], [0, 1, 1, 0]) + kf(f, [248, 254, T.fly, T.fly + 4], [0, 1, 1, 0])} />
+            <BrowserFrame url={`www.${CHANNEL.url}`} title={`${CHANNEL.name} - YouTube`}>
+              <ChannelPage
+                frame={f}
+                load={load}
+                subscribed={subOn}
+                subHover={kf(f, [76, 81, 88, 92], [0, 1, 1, 0])}
+                subPress={press(f, T.subClick)}
+                subRipple={clamp((f - T.subClick) / 16) > 0 && clamp((f - T.subClick) / 16) < 1 ? clamp((f - T.subClick) / 16) : undefined}
+                joinHover={kf(f, [146, 151, 160, 164], [0, 1, 1, 0])}
+                joinPress={press(f, T.joinClick)}
+                joinRipple={clamp((f - T.joinClick) / 14) > 0 && clamp((f - T.joinClick) / 14) < 1 ? clamp((f - T.joinClick) / 14) : undefined}
+                joinOpacity={f >= T.joinClick + 2 && f < T.close + 10 ? 0 : 1}
+                bellIcon={f >= T.allClick ? 'bellRing' : 'bell'}
+                bellShake={bellShake}
+              />
+              <div style={{position: 'absolute', inset: 0, background: '#000', opacity: scrim}} />
+            </BrowserFrame>
+          </Place>
+        ) : null}
 
-        {/* intro text under the drawing logo */}
-        <ThanksLine f={f} />
+        {/* bell menu */}
+        {menuOpen > 0 ? (
+          <Place x={MENU_TL.x} y={MENU_TL.y} z={2} w={NOTIFY_MENU.w} h={NOTIFY_MENU.h} anchor="topleft" flat>
+            <NotifyMenu open={menuOpen} hover={kf(f, [108, 112], [0, 1])} press={press(f, T.allClick)} />
+          </Place>
+        ) : null}
 
-        <Header f={f} />
-        {SLOTS.map((s, i) => (
-          <VideoSlot key={s.label} f={f} slot={s} start={T.slots + i * 6} />
-        ))}
-        <SubscribeCircle f={f} avatarIn={avatarIn} avatarArt={avatarArt} beat={beat} />
-        <SubscribeButton f={f} />
-        <MemberPanel f={f} />
-
-        {/* the logo itself, drawn then flown into the circle */}
-        {markOut < 1 ? (
-          <div
+        {/* membership sheet, grown out of the Join button */}
+        {f > T.joinClick && f < T.close + 12 ? (
+          <Place
+            x={SHEET_TL.x}
+            y={SHEET_TL.y}
+            z={3}
+            w={JOIN_SHEET.w}
+            h={JOIN_SHEET.h}
+            anchor="topleft"
+            flat
+            scale={1 - sheetOut * 0.08}
             style={{
-              position: 'absolute',
-              left: logoX - logoSize / 2,
-              top: logoY - logoSize / 2,
-              opacity: 1 - markOut,
-              transform: `scale(${1 + hit * 0.035})`,
+              opacity: 1 - sheetOut,
+              clipPath: morph < 1 ? `inset(${clip.t}px ${JOIN_SHEET.w - clip.l - clip.w}px ${JOIN_SHEET.h - clip.t - clip.h}px ${clip.l}px round 18px)` : undefined,
             }}
           >
-            <LogoDraw size={logoSize} cloud={cloud} glyph={glyph} glow={Math.max(0, (0.3 + hit * 0.35) * (1 - move))} id="end" />
-          </div>
+            <JoinSheet
+              appear={sheetAppear}
+              hover={kf(f, [196, 201, 206, 210], [0, 1, 1, 0])}
+              press={press(f, T.sheetClick)}
+              ripple={clamp((f - T.sheetClick) / 14) > 0 && clamp((f - T.sheetClick) / 14) < 1 ? clamp((f - T.sheetClick) / 14) : undefined}
+              loading={clamp((f - T.sheetClick - 1) / 8)}
+              spin={f - T.sheetClick}
+              success={clamp((f - T.success) / 16)}
+            />
+            <Confetti frame={f} start={T.success + 1} x={JOIN_SHEET.w / 2} y={290} count={80} power={30} seed="es-sheet" size={0.7} life={50} gravity={0.6} colors={[ORANGE, ORANGE_HI, '#ffd2b0', '#ffffff', '#ffb347']} />
+          </Place>
         ) : null}
-        <div style={{position: 'absolute', left: 0, top: 0}}>
-          <Shockwave frame={f} start={T.hit + 1} x={960} y={470} from={240} to={900} dur={24} color={rgba(C.orange, 0.85)} width={5} />
-          <Sparkles frame={f} start={T.hit} x={960} y={470} radius={240} count={14} seed="es-hit" size={18} life={34} color="#ffd2b0" />
-        </div>
 
-        <CursorDemo f={f} />
-        <Finish f={f} />
-      </AbsoluteFill>
+        {/* Figma selections (constant on-screen size) */}
+        <SelBox f={f} from={62} to={92} rect={{...P(SUB0.x, SUB0.y), w: SUB0.w, h: SUB0.h}} name="Subscribe" dims={`${SUB0.w} × ${SUB0.h}`} k={k} radius={18} />
+        <SelBox f={f} from={134} to={164} rect={{...P(JOIN1.x, JOIN1.y), w: JOIN1.w, h: JOIN1.h}} name="Join" dims={`${JOIN1.w} × ${JOIN1.h}`} k={k} radius={18} />
+        <SelBox f={f} from={176} to={204} rect={{...SHEET_TL, w: JOIN_SHEET.w, h: JOIN_SHEET.h}} name="Membership / Join" dims={`${JOIN_SHEET.w} × ${JOIN_SHEET.h}`} k={k} radius={16} />
+
+        {f >= 52 && f < 252 ? (
+          <Place x={0} y={0} z={20} w={0} h={0}>
+            <div style={{position: 'absolute', left: 0, top: 0, transform: `scale(${k})`, transformOrigin: '0 0'}}>
+              <FigmaCursor x={cur.x / k} y={cur.y / k} label="You" press={curPress} opacity={curOpacity} />
+            </div>
+          </Place>
+        ) : null}
+      </Camera>
+
+      {/* intro: the real logo draws itself, then flies into the page avatar */}
+      <LogoIntro f={f} />
+
+      {/* SaaS step callouts */}
+      <Callout f={f} start={64} end={100} step="01" title="Subscribe" />
+      <Callout f={f} start={102} end={142} step="02" title="Turn on notifications" />
+      <Callout f={f} start={150} end={246} step="03" title="Join the membership" done={clamp((f - T.success) / 4)} />
+
+      {/* end-screen layout: the UI lifts off the page and snaps into place */}
+      {f >= T.fly ? <EndLayout f={f} /> : null}
+
+      <AbsoluteFill style={{background: '#000', opacity: clamp((f - 442) / 8), pointerEvents: 'none'}} />
       <Audio src={staticFile('audio/endscreen-mix.wav')} />
     </AbsoluteFill>
   );
@@ -144,668 +239,263 @@ export const EndScreen: React.FC = () => {
 
 // ── pieces ───────────────────────────────────────────────────────────
 
-const Background: React.FC<{f: number; beat: number}> = ({f, beat}) => (
-  <AbsoluteFill>
-    <AbsoluteFill
-      style={{
-        background: `radial-gradient(ellipse 70% 60% at 50% 42%, #18181b 0%, ${C.ink} 70%)`,
-      }}
-    />
-    {/* soft brand glow behind the circle, breathing with the beat */}
-    <div
-      style={{
-        position: 'absolute',
-        left: CIRCLE.x - 520,
-        top: CIRCLE.y - 420,
-        width: 1040,
-        height: 840,
-        borderRadius: '50%',
-        background: `radial-gradient(circle, ${rgba(C.orange, 0.16 + beat * 0.05)} 0%, ${rgba(C.orange, 0.05)} 38%, rgba(0,0,0,0) 68%)`,
-        opacity: clamp((f - 30) / 30),
-      }}
-    />
-    {/* technical grid, masked to the centre */}
-    <AbsoluteFill
-      style={{
-        backgroundImage:
-          'linear-gradient(rgba(255,255,255,0.035) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px)',
-        backgroundSize: '64px 64px',
-        backgroundPosition: `${(f * 0.25) % 64}px ${(f * 0.15) % 64}px`,
-        WebkitMaskImage: 'radial-gradient(ellipse 60% 55% at 50% 45%, black 0%, transparent 100%)',
-        maskImage: 'radial-gradient(ellipse 60% 55% at 50% 45%, black 0%, transparent 100%)',
-      }}
-    />
-    {/* rising embers */}
-    {Array.from({length: 26}).map((_, i) => {
-      const r = (k: string) => random(`ember-${i}-${k}`);
-      const speed = 0.35 + r('v') * 0.6;
-      const y = 1100 - ((f * speed + r('y') * 1200) % 1200);
-      const x = r('x') * 1920 + Math.sin(f * 0.02 + i) * 14;
-      const s = 2 + r('s') * 3;
-      return (
-        <div
-          key={i}
-          style={{
-            position: 'absolute',
-            left: x,
-            top: y,
-            width: s,
-            height: s,
-            borderRadius: '50%',
-            background: i % 3 ? C.orangeHi : '#ffd2b0',
-            opacity: (0.15 + r('o') * 0.35) * clamp((f - 40) / 40),
-            boxShadow: `0 0 ${s * 3}px ${rgba(C.orange, 0.8)}`,
-          }}
-        />
-      );
-    })}
-  </AbsoluteFill>
-);
-
-const Finish: React.FC<{f: number}> = ({f}) => (
-  <AbsoluteFill style={{pointerEvents: 'none'}}>
-    <AbsoluteFill style={{background: 'radial-gradient(ellipse 80% 75% at 50% 50%, rgba(0,0,0,0) 60%, rgba(0,0,0,0.55) 100%)'}} />
-    <AbsoluteFill
-      style={{
-        opacity: 0.05,
-        mixBlendMode: 'overlay',
-        backgroundImage: `url(${staticFile('fx/grain.png')})`,
-        backgroundPosition: `${Math.floor(random(`g${f}`) * 256)}px ${Math.floor(random(`h${f}`) * 256)}px`,
-      }}
-    />
-    <Img src={staticFile('fx/grain.png')} style={{position: 'absolute', width: 1, height: 1, opacity: 0}} />
-  </AbsoluteFill>
-);
-
-const ThanksLine: React.FC<{f: number}> = ({f}) => {
-  const chars = Array.from(COPY.thanks);
-  const out = EASE.in(clamp((f - T.move[0]) / 10));
-  if (out >= 1) return null;
+const SelBox: React.FC<{
+  f: number;
+  from: number;
+  to: number;
+  rect: {x: number; y: number; w: number; h: number};
+  name: string;
+  dims: string;
+  k: number;
+  radius?: number;
+}> = ({f, from, to, rect, name, dims, k, radius = 0}) => {
+  const p = Math.min(clamp((f - from) / 8), 1 - clamp((f - (to - 6)) / 6));
+  if (f < from || f > to) return null;
+  // draw at screen scale: shrink the overlay's own coordinate system by k
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: 0,
-        right: 0,
-        top: 728,
-        display: 'flex',
-        justifyContent: 'center',
-        fontFamily: FONT.brand,
-        fontWeight: 600,
-        fontSize: 30,
-        letterSpacing: 12,
-        color: C.text,
-        opacity: 1 - out,
-        transform: `translateY(${-out * 20}px)`,
-      }}
-    >
-      {chars.map((ch, i) => {
-        const p = EASE.out(clamp((f - 20 - i * 0.9) / 12));
-        return (
-          <span key={i} style={{display: 'inline-block', whiteSpace: 'pre', opacity: p, transform: `translateY(${(1 - p) * 18}px)`}}>
-            {ch}
-          </span>
-        );
-      })}
-    </div>
+    <Place x={0} y={0} z={10} w={0} h={0}>
+      <div style={{position: 'absolute', left: 0, top: 0, transform: `scale(${k})`, transformOrigin: '0 0'}}>
+        <SelectionBox x={rect.x / k} y={rect.y / k} w={rect.w / k} h={rect.h / k} p={p} name={name} dims={dims} radius={radius / k} />
+      </div>
+    </Place>
   );
 };
 
-const Header: React.FC<{f: number}> = ({f}) => {
-  const p = EASE.out(clamp((f - T.header) / 18));
-  const line = EASE.inOut(clamp((f - T.header + 4) / 22));
-  const comet = ((f - 120) % 120) / 120;
+const LogoIntro: React.FC<{f: number}> = ({f}) => {
+  if (f > 52) return null;
+  const cloud = EASE.inOut(clamp(f / 20));
+  const glyph = EASE.out(clamp((f - 16) / 10));
+  const fly = EASE.inOutStrong(clamp((f - 28) / 18));
+  // avatar on screen once the camera is flat at Z0
+  const av = toScreen(CP.avatar.x, CP.avatar.y);
+  const avD = CP.avatar.size * Z0;
+  const size = lerp(300, avD, fly);
+  const x = lerp(960 - 150, av.x, fly);
+  const y = lerp(380 - 150, av.y, fly);
+  const fadeOut = clamp((f - 46) / 5);
+  const word = EASE.out(clamp((f - 6) / 12)) * (1 - EASE.in(clamp((f - 19) / 8)));
   return (
     <>
-      <div
-        style={{
-          position: 'absolute',
-          left: 120,
-          top: 74,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 16,
-          opacity: p,
-          transform: `translateX(${(1 - p) * -24}px)`,
-        }}
-      >
-        {REAL.mark ? <Img src={REAL.mark} style={{width: 58, height: 58, margin: -6}} /> : null}
-        <span style={{fontFamily: FONT.brand, fontWeight: 700, fontSize: 32, letterSpacing: 5, color: C.text}}>
-          {CHANNEL.name.toUpperCase()}
-        </span>
+      <div style={{position: 'absolute', left: x, top: y, opacity: 1 - fadeOut}}>
+        <LogoDraw size={size} cloud={cloud} glyph={glyph} glow={0.45 * (1 - fly)} id="es-intro" />
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          right: 120,
-          top: 84,
-          display: 'flex',
-          gap: 14,
-          fontFamily: FONT.brand,
-          fontWeight: 600,
-          fontSize: 25,
-          letterSpacing: 5,
-        }}
-      >
-        {COPY.tagline.map((w, i) => {
-          const q = EASE.out(clamp((f - T.header - 4 - i * 5) / 12));
-          return (
-            <span
-              key={w}
-              style={{
-                color: i === COPY.tagline.length - 1 ? C.orange : i === 1 ? '#d8d8dc' : C.text,
-                opacity: q,
-                transform: `translateY(${(1 - q) * 14}px)`,
-                display: 'inline-block',
-              }}
-            >
-              {w}
-            </span>
-          );
-        })}
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: 960 - 840 * line,
-          width: 1680 * line,
-          top: 150,
-          height: 1,
-          background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.16), rgba(255,255,255,0))',
-        }}
-      />
-      {f > 120 ? (
-        <div
-          style={{
-            position: 'absolute',
-            left: 120 + comet * 1560,
-            top: 149,
-            width: 120,
-            height: 3,
-            borderRadius: 2,
-            background: `linear-gradient(90deg, rgba(240,67,4,0), ${C.orangeHi}, rgba(240,67,4,0))`,
-            opacity: Math.sin(comet * Math.PI),
-          }}
-        />
-      ) : null}
-    </>
-  );
-};
-
-const VideoSlot: React.FC<{f: number; slot: (typeof SLOTS)[number]; start: number}> = ({f, slot, start}) => {
-  const p = EASE.out(clamp((f - start) / 20));
-  const border = EASE.inOut(clamp((f - start) / 26));
-  const img = clamp((f - start - 8) / 16);
-  const src = REAL.thumb(slot.video);
-  const per = 2 * (slot.w + slot.h);
-  const travel = ((f - 110 + slot.video * 45) % 150) / 150;
-  const L = 26;
-  if (p <= 0) return null;
-  return (
-    <div style={{position: 'absolute', left: slot.x, top: slot.y, width: slot.w, height: slot.h}}>
       <div
         style={{
           position: 'absolute',
           left: 0,
-          top: -46,
-          display: 'flex',
-          alignItems: 'center',
-          gap: 12,
-          fontFamily: FONT.brand,
-          fontWeight: 700,
-          fontSize: 24,
-          letterSpacing: 5,
-          color: C.text,
-          opacity: p,
-          transform: `translateY(${(1 - p) * 12}px)`,
+          right: 0,
+          top: 560,
+          textAlign: 'center',
+          opacity: word,
+          transform: `translateY(${(1 - word) * 18}px)`,
         }}
       >
-        <div style={{width: 6, height: 22, borderRadius: 2, background: C.orange}} />
-        {slot.label}
-        <span style={{color: C.orange, transform: `translateX(${Math.sin(f * 0.12) * 3}px)`, display: 'inline-block'}}>›</span>
-      </div>
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: 16,
-          overflow: 'hidden',
-          background: C.panel,
-          opacity: p,
-          transform: `scale(${lerp(0.96, 1, p)})`,
-          boxShadow: '0 30px 80px rgba(0,0,0,0.6)',
-        }}
-      >
-        {src ? (
-          <Img
-            src={src}
-            style={{
-              width: '100%',
-              height: '100%',
-              objectFit: 'cover',
-              opacity: img,
-              filter: `blur(${(1 - img) * 12}px) brightness(${0.82 + img * 0.1})`,
-              transform: `scale(${1.06 - img * 0.04 + Math.sin(f * 0.01 + slot.video) * 0.005})`,
-            }}
-          />
-        ) : null}
-        <div style={{position: 'absolute', inset: 0, background: 'linear-gradient(180deg, rgba(0,0,0,0) 55%, rgba(0,0,0,0.55) 100%)'}} />
-        {VIDEOS[slot.video] ? (
-          <div
-            style={{
-              position: 'absolute',
-              right: 14,
-              bottom: 14,
-              background: 'rgba(0,0,0,0.8)',
-              color: '#fff',
-              fontFamily: FONT.ui,
-              fontWeight: 500,
-              fontSize: 16,
-              padding: '2px 7px',
-              borderRadius: 5,
-              opacity: img,
-            }}
-          >
-            {VIDEOS[slot.video].duration}
-          </div>
-        ) : null}
-      </div>
-      {/* frame: drawn border + travelling light + orange corner brackets */}
-      <svg width={slot.w + 20} height={slot.h + 20} style={{position: 'absolute', left: -10, top: -10, overflow: 'visible'}}>
-        <rect x={10} y={10} width={slot.w} height={slot.h} rx={16} fill="none" stroke="rgba(255,255,255,0.18)" strokeWidth={1.5} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - border} />
-        {f > 110 ? (
-          <rect
-            x={10}
-            y={10}
-            width={slot.w}
-            height={slot.h}
-            rx={16}
-            fill="none"
-            stroke={C.orangeHi}
-            strokeWidth={2.5}
-            strokeLinecap="round"
-            strokeDasharray={`${per * 0.08} ${per}`}
-            strokeDashoffset={-travel * per}
-            style={{filter: `drop-shadow(0 0 6px ${C.orange})`}}
-            opacity={0.9}
-          />
-        ) : null}
-        {[
-          [10, 10, 1, 1],
-          [10 + slot.w, 10, -1, 1],
-          [10, 10 + slot.h, 1, -1],
-          [10 + slot.w, 10 + slot.h, -1, -1],
-        ].map(([x, y, sx, sy], i) => (
-          <path
-            key={i}
-            d={`M ${x} ${y + sy * L * border} L ${x} ${y} L ${x + sx * L * border} ${y}`}
-            stroke={C.orange}
-            strokeWidth={4}
-            fill="none"
-            strokeLinecap="round"
-            transform={`translate(${-sx * 8} ${-sy * 8})`}
-            opacity={border}
-          />
-        ))}
-      </svg>
-    </div>
-  );
-};
-
-const SubscribeCircle: React.FC<{f: number; avatarIn: number; avatarArt: number; beat: number}> = ({f, avatarIn, avatarArt, beat}) => {
-  const ring = EASE.inOut(clamp((f - T.ring[0]) / (T.ring[1] - T.ring[0])));
-  const r1 = CIRCLE.d / 2 + 20;
-  const r2 = CIRCLE.d / 2 + 38;
-  const spin = (f - T.ring[0]) * 1.2;
-  const pulse = 1 + beat * 0.012;
-  const size = CIRCLE.d + 100;
-  return (
-    <div style={{position: 'absolute', left: CIRCLE.x - size / 2, top: CIRCLE.y - size / 2, width: size, height: size}}>
-      <div
-        style={{
-          position: 'absolute',
-          left: 50,
-          top: 50,
-          width: CIRCLE.d,
-          height: CIRCLE.d,
-          borderRadius: '50%',
-          overflow: 'hidden',
-          opacity: avatarIn,
-          transform: `scale(${lerp(0.92, 1, EASE.out(avatarIn)) * pulse})`,
-          boxShadow: `0 0 0 2px rgba(255,255,255,0.06), 0 20px 60px rgba(0,0,0,0.7), 0 0 ${60 + beat * 30}px ${rgba(C.orange, 0.25 + beat * 0.1)}`,
-          background: '#0d0d0f',
-        }}
-      >
-        {REAL.avatar ? <Img src={REAL.avatar} style={{width: '100%', height: '100%', objectFit: 'cover', opacity: avatarArt}} /> : null}
-      </div>
-      <svg width={size} height={size} style={{position: 'absolute', inset: 0, overflow: 'visible'}}>
-        <defs>
-          <linearGradient id="es-ring" x1="0" y1="0" x2="1" y2="1">
-            <stop offset="0" stopColor={C.orangeHi} />
-            <stop offset="0.5" stopColor={C.orange} />
-            <stop offset="1" stopColor={C.orangeDeep} stopOpacity="0.2" />
-          </linearGradient>
-        </defs>
-        <circle cx={size / 2} cy={size / 2} r={r2} fill="none" stroke="rgba(255,255,255,0.08)" strokeWidth={1.5} pathLength={1} strokeDasharray="1 1" strokeDashoffset={1 - ring} />
-        <g transform={`rotate(${spin - 90} ${size / 2} ${size / 2})`}>
-          <circle
-            cx={size / 2}
-            cy={size / 2}
-            r={r1}
-            fill="none"
-            stroke="url(#es-ring)"
-            strokeWidth={5}
-            strokeLinecap="round"
-            pathLength={1}
-            strokeDasharray={`${0.72 * ring} 1`}
-            style={{filter: `drop-shadow(0 0 8px ${rgba(C.orange, 0.9)})`}}
-          />
-        </g>
-        {ring > 0.99
-          ? [0, 1, 2, 3].map((k) => {
-              const a = ((spin * 0.6 + k * 90) * Math.PI) / 180;
-              return (
-                <circle
-                  key={k}
-                  cx={size / 2 + Math.cos(a) * r2}
-                  cy={size / 2 + Math.sin(a) * r2}
-                  r={3}
-                  fill={k % 2 ? '#ffd2b0' : C.orangeHi}
-                  opacity={0.8}
-                />
-              );
-            })
-          : null}
-      </svg>
-    </div>
-  );
-};
-
-const SubscribeButton: React.FC<{f: number}> = ({f}) => {
-  const pop = springAt(f, END_FPS, T.subBtn, SPRING.pop);
-  const hover = kf(f, [T.subClick - 8, T.subClick - 3], [0, 1]) * (f < T.subClick + 30 ? 1 : 0);
-  const press = kf(f, [T.subClick - 3, T.subClick, T.subClick + 5], [0, 1, 0]);
-  // the click demo shows "Subscribed", then the button returns to its call to action for the hold
-  const done = EASE.inOut(clamp((f - T.subClick - 2) / 10)) * (1 - EASE.inOut(clamp((f - 228) / 8)));
-  const breathe = f > 236 ? 1 + Math.sin((f - 236) * 0.105) * 0.012 : 1;
-  const ripple = clamp((f - T.subClick) / 16);
-  const bellAt = [T.subClick + 8, 250, 340];
-  const bell = bellAt.reduce((acc, s) => acc + (f >= s && f < s + 30 ? Math.sin((f - s) * 1.1) * Math.exp(-(f - s) / 9) * 22 : 0), 0);
-  if (pop <= 0) return null;
-  const isDone = done > 0.5;
-  return (
-    <div
-      style={{
-        position: 'absolute',
-        left: SUB_BTN.x - SUB_BTN.w / 2,
-        top: SUB_BTN.y - SUB_BTN.h / 2,
-        width: SUB_BTN.w,
-        height: SUB_BTN.h,
-        transform: `scale(${pop * (1 - press * 0.05) * breathe})`,
-      }}
-    >
-      <div
-        style={{
-          position: 'absolute',
-          inset: 0,
-          borderRadius: SUB_BTN.h / 2,
-          overflow: 'hidden',
-          background: isDone ? '#232326' : `linear-gradient(135deg, ${C.orangeHi}, ${C.orange} 60%, ${C.orangeDeep})`,
-          boxShadow: isDone
-            ? `inset 0 0 0 1.5px ${rgba(C.orange, 0.7)}`
-            : `0 10px 30px ${rgba(C.orange, 0.35 + hover * 0.25)}, inset 0 1px 0 rgba(255,255,255,0.25)`,
-          display: 'flex',
-          alignItems: 'center',
-          justifyContent: 'center',
-          gap: 12,
-          fontFamily: FONT.brand,
-          fontWeight: 700,
-          fontSize: 27,
-          letterSpacing: 4,
-          color: '#fff',
-        }}
-      >
-        <div style={{position: 'absolute', inset: 0, background: '#fff', opacity: hover * 0.12}} />
-        {ripple > 0 && ripple < 1 ? (
-          <div
-            style={{
-              position: 'absolute',
-              left: '50%',
-              top: '50%',
-              width: 420,
-              height: 420,
-              marginLeft: -210,
-              marginTop: -210,
-              borderRadius: '50%',
-              background: 'rgba(255,255,255,0.35)',
-              transform: `scale(${0.05 + ripple})`,
-              opacity: 1 - ripple,
-            }}
-          />
-        ) : null}
-        <div style={{transform: `rotate(${bell}deg)`, transformOrigin: '50% 10%', display: 'flex'}}>
-          <Icon name={isDone ? 'bellFilled' : 'bell'} size={30} color={isDone ? C.orangeHi : '#fff'} />
+        <div style={{fontFamily: FONT.brand, fontWeight: 700, fontSize: 58, letterSpacing: 16, color: '#f2f2f3', marginLeft: 16}}>
+          {CHANNEL.name.toUpperCase()}
         </div>
-        <span style={{position: 'relative'}}>{isDone ? COPY.subscribed : COPY.subscribe}</span>
-        {isDone ? <Icon name="check" size={26} color={C.orangeHi} /> : null}
+        <div style={{fontFamily: FONT.brand, fontWeight: 600, fontSize: 22, letterSpacing: 9, color: '#a1a1aa', marginTop: 10, marginLeft: 9}}>
+          BUILD. SOLVE. <span style={{color: ORANGE}}>DEPLOY.</span>
+        </div>
       </div>
-      <div style={{position: 'absolute', left: SUB_BTN.w / 2, top: SUB_BTN.h / 2}}>
-        <Sparkles frame={f} start={T.subClick + 2} x={0} y={0} radius={150} count={12} seed="sub" size={16} life={30} color="#ffd2b0" />
-      </div>
-    </div>
+    </>
   );
 };
 
-const Badge: React.FC<{size: number}> = ({size}) => (
-  <div
-    style={{
-      width: size,
-      height: size,
-      borderRadius: size * 0.26,
-      background: `linear-gradient(145deg, ${C.orangeHi}, ${C.orange} 55%, ${C.orangeDeep})`,
-      display: 'flex',
-      alignItems: 'center',
-      justifyContent: 'center',
-      boxShadow: `0 12px 30px ${rgba(C.orange, 0.35)}, inset 0 1px 0 rgba(255,255,255,0.3)`,
-    }}
-  >
-    {REAL.mark ? (
-      <Img src={REAL.mark} style={{width: size * 1.05, height: size * 1.05, filter: 'brightness(0) invert(1)', margin: -size * 0.02}} />
-    ) : (
-      <Icon name="star" size={size * 0.55} color="#fff" />
-    )}
-  </div>
-);
+/** Flies an element designed at its final size from a source rect (scaled) to its final rect. */
+const Fly: React.FC<{
+  f: number;
+  start: number;
+  dur: number;
+  from: {x: number; y: number; s: number};
+  to: {x: number; y: number};
+  arc?: number;
+  children: React.ReactNode;
+}> = ({f, start, dur, from, to, arc = 0, children}) => {
+  const p = EASE.inOutStrong(clamp((f - start) / dur));
+  const x = lerp(from.x, to.x, p);
+  const y = lerp(from.y, to.y, p) - Math.sin(p * Math.PI) * arc;
+  const s = lerp(from.s, 1, p);
+  return <div style={{position: 'absolute', left: 0, top: 0, transform: `translate(${x}px, ${y}px) scale(${s})`, transformOrigin: '0 0'}}>{children}</div>;
+};
 
-const MemberPanel: React.FC<{f: number}> = ({f}) => {
-  const p = EASE.out(clamp((f - T.panel) / 22));
-  const item = (k: number) => {
-    const q = EASE.out(clamp((f - T.panel - 6 - k * 5) / 14));
-    return {opacity: q, transform: `translateY(${(1 - q) * 14}px)`};
-  };
-  const joinPop = springAt(f, END_FPS, T.panel + 14, SPRING.pop);
-  const hover = kf(f, [T.joinClick - 10, T.joinClick - 4], [0, 1]) * (f < T.joinClick + 24 ? 1 : 0);
-  const press = kf(f, [T.joinClick - 3, T.joinClick, T.joinClick + 5], [0, 1, 0]);
-  const ripple = clamp((f - T.joinClick) / 16);
-  const burst = Math.exp(-Math.max(0, f - T.joinClick) / 10) * (f >= T.joinClick ? 1 : 0);
-  const sweepT = f >= 230 ? ((f - 230) % 60) / 26 : -1;
-  if (p <= 0) return null;
+const EndLayout: React.FC<{f: number}> = ({f}) => {
+  const L = FINAL;
+  const t = T.fly;
+  const av = toScreen(CP.avatar.x, CP.avatar.y);
+  const nm = toScreen(CP.textX, 282);
+  const mt = toScreen(CP.textX, 334);
+  const sb = toScreen(SUB0.x, SUB0.y);
+  const jn = toScreen(joinRect(0).x, joinRect(0).y);
+  const c1 = toScreen(cardRect(0).x, cardRect(0).y);
+  const c2 = toScreen(cardRect(1).x, cardRect(1).y);
+  const card = EASE.out(clamp((f - t - 14) / 18));
+  const head = (d: number) => EASE.out(clamp((f - t - d) / 14));
+  const meta = clamp((f - t - 30) / 12);
+  const ring = (f - t) * 1.4;
+  const hold = f >= T.land;
+  const pulse = hold ? ((f - T.land - 10) % 60) / 60 : -1;
+  const sweep = hold ? ((f - T.land - 40) % 60) / 24 : -1;
+  const dragCursor = Math.min(clamp((f - t + 6) / 6), 1 - clamp((f - t - 34) / 8));
+  const c1p = EASE.inOutStrong(clamp((f - t) / 28));
+  const c1x = lerp(c1.x, L.v1.x, c1p);
+  const c1y = lerp(c1.y, L.v1.y, c1p) - Math.sin(c1p * Math.PI) * 60;
+  const select = Math.min(clamp((f - T.land + 2) / 6), 1 - clamp((f - T.land - 18) / 8));
+
   return (
-    <div
-      style={{
-        position: 'absolute',
-        left: PANEL.x,
-        top: PANEL.y,
-        width: PANEL.w,
-        height: PANEL.h,
-        opacity: p,
-        transform: `translateY(${(1 - p) * 50}px)`,
-      }}
-    >
+    <AbsoluteFill>
+      <FrameLabel x={60} y={52} text="End screen — 1920 × 1080" opacity={kf(f, [t + 4, t + 10, T.land + 6, T.land + 14], [0, 1, 1, 0])} size={16} />
+
+      {/* headline block */}
+      <div style={{position: 'absolute', left: 120, top: 146, fontFamily: FONT.brand, fontWeight: 600, fontSize: 22, letterSpacing: 6, color: ORANGE, opacity: head(14), transform: `translateY(${(1 - head(14)) * 12}px)`}}>
+        {CHANNEL.name.toUpperCase()}
+      </div>
+      {['Thanks for', 'watching'].map((line, i) => (
+        <div key={line} style={{position: 'absolute', left: 116, top: 186 + i * 102, overflow: 'hidden', paddingBottom: 8}}>
+          <div style={{fontFamily: FONT.display, fontWeight: 800, fontSize: 98, letterSpacing: -3.5, lineHeight: 1, color: '#f4f4f5', transform: `translateY(${(1 - head(16 + i * 4)) * 110}%)`}}>
+            {line}
+            {i === 1 ? <span style={{color: ORANGE}}>.</span> : null}
+          </div>
+        </div>
+      ))}
+      <div style={{position: 'absolute', left: 120, top: 418, fontFamily: FONT.display, fontWeight: 500, fontSize: 30, color: '#a1a1aa', opacity: head(26), transform: `translateY(${(1 - head(26)) * 12}px)`}}>
+        Subscribe &amp; join the membership for more.
+      </div>
+
+      {/* channel card */}
       <div
         style={{
           position: 'absolute',
-          inset: 0,
-          borderRadius: 24,
-          background: `linear-gradient(90deg, ${rgba(C.orange, 0.14)} 0%, rgba(255,255,255,0.03) 32%, rgba(255,255,255,0.03) 100%)`,
-          boxShadow: `inset 0 0 0 1px ${C.line}, 0 30px 80px rgba(0,0,0,0.5)`,
+          left: L.card.x,
+          top: L.card.y,
+          width: L.card.w,
+          height: L.card.h,
+          borderRadius: 28,
+          background: `linear-gradient(100deg, rgba(240,67,4,0.10) 0%, #151517 38%)`,
+          boxShadow: `inset 0 0 0 1px rgba(255,255,255,0.08), 0 30px 80px rgba(0,0,0,0.5)`,
+          opacity: card,
+          transform: `scale(${0.96 + card * 0.04})`,
         }}
       />
-      <div style={{position: 'absolute', left: 0, top: 30, bottom: 30, width: 4, borderRadius: 2, background: C.orange}} />
-      <div style={{position: 'absolute', left: 44, top: 42, ...item(0)}}>
-        <Badge size={96} />
-      </div>
-      <div style={{position: 'absolute', left: 168, top: 34, ...item(1)}}>
-        <div style={{fontFamily: FONT.brand, fontWeight: 700, fontSize: 46, letterSpacing: 4, color: C.text, lineHeight: '56px'}}>
-          {COPY.memberTitle}
+      {/* orbit ring around the avatar (Subscribe element goes here) */}
+      {hold || f > t + 24 ? (
+        <svg width={L.avatar.d + 60} height={L.avatar.d + 60} style={{position: 'absolute', left: L.avatar.x - 30, top: L.avatar.y - 30, overflow: 'visible', opacity: clamp((f - t - 24) / 10)}}>
+          <g transform={`rotate(${ring - 90} ${(L.avatar.d + 60) / 2} ${(L.avatar.d + 60) / 2})`}>
+            <circle
+              cx={(L.avatar.d + 60) / 2}
+              cy={(L.avatar.d + 60) / 2}
+              r={L.avatar.d / 2 + 14}
+              fill="none"
+              stroke={ORANGE}
+              strokeWidth={4}
+              strokeLinecap="round"
+              pathLength={1}
+              strokeDasharray="0.6 1"
+              style={{filter: `drop-shadow(0 0 8px ${ORANGE})`}}
+            />
+          </g>
+        </svg>
+      ) : null}
+      <Fly f={f} start={t + 2} dur={28} from={{x: av.x, y: av.y, s: (CP.avatar.size * Z0) / L.avatar.d}} to={{x: L.avatar.x, y: L.avatar.y}} arc={40}>
+        <ChannelAvatar size={L.avatar.d} style={{boxShadow: '0 20px 50px rgba(0,0,0,0.6)'}} />
+      </Fly>
+      <Fly f={f} start={t + 4} dur={28} from={{x: nm.x, y: nm.y, s: (36 * Z0) / L.name.size}} to={{x: L.name.x, y: L.name.y}} arc={30}>
+        <div style={{fontFamily: FONT.display, fontWeight: 800, fontSize: L.name.size, letterSpacing: -0.5, color: YT.text, whiteSpace: 'nowrap', lineHeight: 1.2}}>
+          {CHANNEL.name}
         </div>
-        <div style={{fontFamily: FONT.display, fontWeight: 500, fontSize: 23, color: C.muted, marginTop: 4}}>{COPY.memberSub}</div>
-      </div>
-      <div style={{position: 'absolute', left: 168, top: 152, display: 'flex', gap: 34}}>
-        {COPY.perks.map((perk, k) => {
-          const lit = clamp((f - T.joinClick - 4 - k * 8) / 6);
+      </Fly>
+      <Fly f={f} start={t + 6} dur={28} from={{x: mt.x, y: mt.y, s: (14 * Z0) / L.meta.size}} to={{x: L.meta.x, y: L.meta.y}} arc={24}>
+        <div style={{fontFamily: FONT.ui, fontSize: L.meta.size, color: YT.text2, whiteSpace: 'nowrap'}}>
+          <span style={{color: YT.text, fontWeight: 500}}>{CHANNEL.handle}</span> • {CHANNEL.subscribers} • {CHANNEL.videoCount}
+        </div>
+      </Fly>
+      <Fly f={f} start={t + 8} dur={28} from={{x: sb.x, y: sb.y, s: (SUB0.h * Z0) / L.sub.h}} to={{x: L.sub.x, y: L.sub.y}} arc={20}>
+        <div style={{position: 'relative'}}>
+          {pulse >= 0 ? (
+            <div
+              style={{
+                position: 'absolute',
+                inset: 0,
+                borderRadius: L.sub.h / 2,
+                boxShadow: `0 0 0 ${EASE.out(pulse) * 14}px rgba(240,67,4,${0.45 * (1 - pulse)}), 0 0 ${24 * (1 - pulse)}px rgba(240,67,4,${0.5 * (1 - pulse)})`,
+              }}
+            />
+          ) : null}
+          <Pill label="Subscribe" variant="white" height={L.sub.h} fontSize={20} padX={26} width={L.sub.w} />
+        </div>
+      </Fly>
+      <Fly f={f} start={t + 10} dur={28} from={{x: jn.x, y: jn.y, s: (joinRect(0).h * Z0) / L.join.h}} to={{x: L.join.x, y: L.join.y}} arc={20}>
+        <div style={{position: 'relative'}}>
+          <div style={{position: 'absolute', inset: -2, borderRadius: 30, background: `linear-gradient(135deg, ${ORANGE_HI}, ${ORANGE})`, opacity: clamp((f - T.land) / 10)}} />
+          <div style={{position: 'relative', borderRadius: 28, overflow: 'hidden'}}>
+            <Pill label="Join" variant="tonal" height={L.join.h} fontSize={20} padX={24} width={L.join.w} style={{background: '#1f1f22'}} />
+            {sweep >= 0 && sweep <= 1 ? (
+              <div style={{position: 'absolute', top: -10, bottom: -10, width: 34, left: -50 + sweep * 180, transform: 'skewX(-20deg)', background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.35), rgba(255,255,255,0))'}} />
+            ) : null}
+          </div>
+        </div>
+      </Fly>
+      {/* member perks */}
+      <div style={{position: 'absolute', left: 120, top: 790, display: 'flex', gap: 14}}>
+        {['Loyalty badges', 'Custom emoji', 'Members-only videos'].map((p, i) => {
+          const q = EASE.outBack(clamp((f - t - 30 - i * 4) / 12));
           return (
-            <div key={perk.text} style={{display: 'flex', alignItems: 'center', gap: 12, ...item(2 + k)}}>
-              <div
-                style={{
-                  width: 38,
-                  height: 38,
-                  borderRadius: 19,
-                  background: lit > 0 ? `rgba(240,67,4,${0.18 + lit * 0.82})` : rgba(C.orange, 0.16),
-                  display: 'flex',
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  transform: `scale(${1 + Math.sin(lit * Math.PI) * 0.25})`,
-                  boxShadow: lit > 0 ? `0 0 ${18 * lit}px ${rgba(C.orange, 0.8 * lit)}` : undefined,
-                }}
-              >
-                <Icon name={lit > 0.5 ? 'check' : perk.icon} size={22} color={lit > 0.5 ? '#fff' : C.orangeHi} />
+            <div
+              key={p}
+              style={{
+                display: 'flex',
+                alignItems: 'center',
+                gap: 10,
+                height: 48,
+                padding: '0 18px 0 12px',
+                borderRadius: 24,
+                background: 'rgba(255,255,255,0.05)',
+                boxShadow: 'inset 0 0 0 1px rgba(255,255,255,0.08)',
+                fontFamily: FONT.display,
+                fontWeight: 600,
+                fontSize: 19,
+                color: '#e4e4e7',
+                opacity: clamp(q * 2),
+                transform: `scale(${0.8 + q * 0.2})`,
+              }}
+            >
+              <div style={{width: 26, height: 26, borderRadius: 13, background: ORANGE, display: 'flex', alignItems: 'center', justifyContent: 'center'}}>
+                <Icon name="check" size={17} color="#fff" />
               </div>
-              <span style={{fontFamily: FONT.display, fontWeight: 600, fontSize: 22, color: C.text}}>{perk.text}</span>
+              {p}
             </div>
           );
         })}
       </div>
-      {/* JOIN */}
-      <div
-        style={{
-          position: 'absolute',
-          left: JOIN_BTN.x - PANEL.x,
-          top: JOIN_BTN.y - PANEL.y,
-          width: JOIN_BTN.w,
-          height: JOIN_BTN.h,
-          transform: `scale(${joinPop * (1 - press * 0.05) * (1 + burst * 0.04)})`,
-        }}
-      >
-        <div
-          style={{
-            position: 'absolute',
-            inset: -10,
-            borderRadius: 54,
-            background: `radial-gradient(ellipse, ${rgba(C.orange, 0.5)} 0%, rgba(0,0,0,0) 70%)`,
-            opacity: 0.5 + hover * 0.4 + burst * 0.5,
-            filter: 'blur(10px)',
-          }}
-        />
-        <div
-          style={{
-            position: 'absolute',
-            inset: 0,
-            borderRadius: JOIN_BTN.h / 2,
-            overflow: 'hidden',
-            background: `linear-gradient(135deg, ${C.orangeHi}, ${C.orange} 60%, ${C.orangeDeep})`,
-            boxShadow: `inset 0 1px 0 rgba(255,255,255,0.3), 0 14px 36px ${rgba(C.orange, 0.45)}`,
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            gap: 14,
-            fontFamily: FONT.brand,
-            fontWeight: 700,
-            fontSize: 38,
-            letterSpacing: 8,
-            color: '#fff',
-          }}
-        >
-          <div style={{position: 'absolute', inset: 0, background: '#fff', opacity: hover * 0.12}} />
-          {sweepT >= 0 && sweepT <= 1 ? (
-            <div
-              style={{
-                position: 'absolute',
-                top: -20,
-                bottom: -20,
-                width: 70,
-                left: -100 + sweepT * (JOIN_BTN.w + 200),
-                transform: 'skewX(-20deg)',
-                background: 'linear-gradient(90deg, rgba(255,255,255,0), rgba(255,255,255,0.45), rgba(255,255,255,0))',
-              }}
-            />
-          ) : null}
-          {ripple > 0 && ripple < 1 ? (
-            <div
-              style={{
-                position: 'absolute',
-                left: '50%',
-                top: '50%',
-                width: 460,
-                height: 460,
-                marginLeft: -230,
-                marginTop: -230,
-                borderRadius: '50%',
-                background: 'rgba(255,255,255,0.35)',
-                transform: `scale(${0.05 + ripple})`,
-                opacity: 1 - ripple,
-              }}
-            />
-          ) : null}
-          <Star4 size={26} color="#fff" style={{position: 'relative'}} />
-          <span style={{position: 'relative', marginRight: -8}}>{COPY.join}</span>
-        </div>
+      <div style={{position: 'absolute', left: 120, top: 862, fontFamily: FONT.mono, fontSize: 17, color: '#71717a', opacity: head(40)}}>
+        Tap JOIN under the video to become a member
       </div>
-      <div
-        style={{
-          position: 'absolute',
-          left: JOIN_BTN.x - PANEL.x,
-          width: JOIN_BTN.w,
-          top: JOIN_BTN.y - PANEL.y + JOIN_BTN.h + 16,
-          textAlign: 'center',
-          fontFamily: FONT.mono,
-          fontSize: 17,
-          letterSpacing: 1,
-          color: C.muted,
-          ...item(5),
-        }}
-      >
-        {COPY.joinHint}
-      </div>
-      <div style={{position: 'absolute', left: JOIN_BTN.x - PANEL.x + JOIN_BTN.w / 2, top: JOIN_BTN.y - PANEL.y + JOIN_BTN.h / 2}}>
-        <Sparkles frame={f} start={T.joinClick + 2} x={0} y={0} radius={170} count={14} seed="join" size={18} life={34} color="#ffd2b0" />
-      </div>
-    </div>
-  );
-};
 
-const CursorDemo: React.FC<{f: number}> = ({f}) => {
-  if (f < 104 || f > 232) return null;
-  const sub = {x: SUB_BTN.x + 40, y: SUB_BTN.y + 6};
-  const join = {x: JOIN_BTN.x + JOIN_BTN.w / 2 + 30, y: JOIN_BTN.y + JOIN_BTN.h / 2 + 6};
-  const cur = cursorAt(
-    [
-      {t: 104, x: 1500, y: 1120},
-      {t: 122, x: sub.x, y: sub.y, ease: EASE.outSoft},
-      {t: 132, x: sub.x, y: sub.y},
-      {t: 176, x: join.x, y: join.y, ease: EASE.inOut},
-      {t: 192, x: join.x, y: join.y},
-      {t: 226, x: 1980, y: 1140, ease: EASE.in},
-    ],
-    f,
-  );
-  const hand = Math.max(kf(f, [T.subClick - 8, T.subClick - 3, T.subClick + 8, T.subClick + 14], [0, 1, 1, 0]), kf(f, [T.joinClick - 10, T.joinClick - 4, T.joinClick + 10, T.joinClick + 16], [0, 1, 1, 0]));
-  const press = Math.max(kf(f, [T.subClick - 3, T.subClick, T.subClick + 5], [0, 1, 0]), kf(f, [T.joinClick - 3, T.joinClick, T.joinClick + 5], [0, 1, 0]));
-  return (
-    <>
-      <ClickRing x={sub.x} y={sub.y} p={(f - T.subClick) / 14} color={rgba(C.orange, 0.9)} />
-      <ClickRing x={join.x} y={join.y} p={(f - T.joinClick) / 14} color={rgba(C.orange, 0.9)} />
-      <Cursor x={cur.x} y={cur.y} hand={hand} press={press} scale={1.35} opacity={kf(f, [104, 110, 220, 232], [0, 1, 1, 0])} />
-    </>
+      {/* video cards (YouTube video elements go over the thumbnails) */}
+      {[
+        {label: 'WATCH NEXT', box: L.v1, src: c1, i: 0, d: 0},
+        {label: 'LATEST UPLOAD', box: L.v2, src: c2, i: 1, d: 4},
+      ].map(({label, box, src, i, d}) => (
+        <React.Fragment key={label}>
+          <div style={{position: 'absolute', left: box.x, top: box.y - 38, display: 'flex', alignItems: 'center', gap: 10, fontFamily: FONT.brand, fontWeight: 700, fontSize: 20, letterSpacing: 5, color: '#e4e4e7', opacity: head(22 + d), transform: `translateX(${(1 - head(22 + d)) * -14}px)`}}>
+            <div style={{width: 5, height: 18, borderRadius: 2, background: ORANGE}} />
+            {label}
+          </div>
+          <Fly f={f} start={t + d} dur={28} from={{x: src.x, y: src.y, s: (cardRect(i).w * Z0) / box.w}} to={{x: box.x, y: box.y}} arc={60}>
+            <YTVideoCard v={VIDEOS[i]} index={i} width={box.w} meta={meta} />
+          </Fly>
+        </React.Fragment>
+      ))}
+
+      {/* landing: Figma selection on the new layout */}
+      <SelectionBox x={L.card.x} y={L.card.y} w={L.card.w} h={L.card.h} p={select} name="Channel card" dims={`${L.card.w} × ${L.card.h}`} radius={28} />
+      <SelectionBox x={L.v1.x} y={L.v1.y} w={L.v1.w} h={L.v1.w * (9 / 16)} p={select} dims="560 × 315" radius={14} />
+
+      {/* a second collaborator drags the first card into place */}
+      {dragCursor > 0 ? <FigmaCursor x={c1x + 120} y={c1y + 80} label={CHANNEL.name} color="#f4f4f5" textColor="#111" press={kf(f, [t - 2, t + 2, t + 26, t + 30], [0, 1, 1, 0])} opacity={dragCursor} /> : null}
+
+      <div style={{position: 'absolute', left: L.avatar.x + L.avatar.d / 2, top: L.avatar.y + L.avatar.d / 2}}>
+        <Sparkles frame={f} start={T.land} x={0} y={0} radius={130} count={10} seed="es-land" size={14} life={26} color="#ffd2b0" />
+      </div>
+    </AbsoluteFill>
   );
 };

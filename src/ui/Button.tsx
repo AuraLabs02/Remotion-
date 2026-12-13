@@ -32,6 +32,8 @@ type PillProps = {
   rippleX?: number;
   width?: number | string;
   style?: React.CSSProperties;
+  /** Rotation (deg) of the leading icon, e.g. a ringing bell. */
+  iconRotate?: number;
 };
 
 /** YouTube's pill button (Subscribe / Join / Buy …) with hover, press and ink ripple. */
@@ -49,6 +51,7 @@ export const Pill: React.FC<PillProps> = ({
   rippleX = 0.5,
   width,
   style,
+  iconRotate = 0,
 }) => {
   const v = VARIANTS[variant];
   return (
@@ -101,7 +104,13 @@ export const Pill: React.FC<PillProps> = ({
           }}
         />
       ) : null}
-      {icon ? <Icon name={icon} size={height * 0.62} style={{position: 'relative', marginLeft: -4}} /> : null}
+      {icon ? (
+        <Icon
+          name={icon}
+          size={height * 0.62}
+          style={{position: 'relative', marginLeft: -4, transform: iconRotate ? `rotate(${iconRotate}deg)` : undefined, transformOrigin: '50% 15%'}}
+        />
+      ) : null}
       <span style={{position: 'relative'}}>{label}</span>
       {trailingIcon ? <Icon name={trailingIcon} size={height * 0.62} style={{position: 'relative', marginRight: -6}} /> : null}
     </div>

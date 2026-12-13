@@ -4,8 +4,8 @@ Soundtrack for the 15-second Cloud Codes end screen (src/endscreen/EndScreen.tsx
     python3 scripts/generate_endscreen_audio.py   → public/audio/endscreen-mix.wav
 
 Reuses the synth voices of generate_audio.py. 120 BPM with the first downbeat on
-frame 36, the moment the logo finishes drawing; the subscribe click (frame 126)
-and the JOIN click (frame 186) also land on beats.
+frame 26, the moment the logo finishes drawing; the Subscribe, bell, Join and
+landing hits fall on the same beat grid.
 """
 
 import importlib.util
@@ -21,7 +21,7 @@ _spec.loader.exec_module(ga)
 SR = ga.SR
 FPS = 30
 DUR = 15.0
-DOWNBEAT = 36 / FPS  # 1.2 s
+DOWNBEAT = 26 / FPS
 BEAT = 0.5
 
 CHORDS = {
@@ -101,10 +101,12 @@ def sfx_bank():
     return {
         'whoosh': ga.sfx_whoosh(0.6),
         'whoosh_fast': ga.sfx_whoosh(0.32, 500, 7000, 0.6),
+        'whoosh_big': ga.sfx_whoosh_big(1.1),
         'swoosh_up': ga.sfx_swoosh_up(),
         'reverse_swell': ga.sfx_reverse_swell(0.9),
         'impact_soft': ga.sfx_impact(1.6, False),
         'shimmer': ga.sfx_shimmer(1.3),
+        'glint': ga.sfx_glint(),
         'blip': ga.sfx_blip(),
         'blip_hi': ga.sfx_blip(91, 0.14),
         'tick': ga.sfx_tick(),
@@ -114,37 +116,62 @@ def sfx_bank():
         'click': ga.sfx_click(),
         'bell': ga.sfx_bell_ding(),
         'success': ga.sfx_success(),
+        'confetti': ga.sfx_confetti(),
+        'processing': ga.sfx_processing(0.5),
     }
 
 
-# (frame, sfx, gain)
+# (frame, sfx, gain) — matches src/endscreen/EndScreen.tsx
 CUES = [
-    (9, 'reverse_swell', 0.32),
-    (3, 'whoosh', 0.22),
-    (15, 'swoosh_up', 0.18),
-    (25, 'blip', 0.14),
-    (30, 'blip_hi', 0.12),
-    (36, 'impact_soft', 0.55),
-    (37, 'shimmer', 0.28),
-    (50, 'whoosh', 0.3),
-    (62, 'tick', 0.14),
-    (68, 'tick', 0.14),
-    (74, 'tick', 0.14),
-    (82, 'pop_soft', 0.32),
-    (92, 'whoosh_fast', 0.22),
-    (106, 'pop', 0.24),
-    (118, 'hover', 0.22),
-    (126, 'click', 0.5),
-    (128, 'pop_soft', 0.32),
-    (134, 'bell', 0.32),
-    (178, 'hover', 0.22),
-    (186, 'click', 0.5),
-    (187, 'success', 0.42),
-    (190, 'blip', 0.14),
-    (198, 'blip', 0.14),
-    (206, 'blip_hi', 0.14),
-    (250, 'bell', 0.1),
-    (340, 'bell', 0.1),
+    (0, 'reverse_swell', 0.22),
+    (2, 'whoosh', 0.2),
+    (16, 'blip', 0.12),
+    (21, 'blip_hi', 0.1),
+    (26, 'impact_soft', 0.5),
+    (27, 'shimmer', 0.24),
+    (24, 'whoosh_big', 0.3),
+    (46, 'pop_soft', 0.2),
+    (50, 'tick', 0.1),
+    (54, 'tick', 0.1),
+    (58, 'tick', 0.1),
+    (52, 'whoosh', 0.22),
+    (62, 'tick', 0.16),
+    (80, 'hover', 0.2),
+    (86, 'click', 0.5),
+    (88, 'pop_soft', 0.3),
+    (101, 'click', 0.4),
+    (102, 'swoosh_up', 0.22),
+    (110, 'hover', 0.15),
+    (116, 'click', 0.45),
+    (118, 'bell', 0.32),
+    (128, 'whoosh', 0.24),
+    (134, 'tick', 0.16),
+    (150, 'hover', 0.2),
+    (161, 'click', 0.5),
+    (162, 'swoosh_up', 0.4),
+    (172, 'pop_soft', 0.22),
+    (176, 'tick', 0.14),
+    (180, 'tick', 0.1),
+    (186, 'tick', 0.1),
+    (200, 'hover', 0.2),
+    (206, 'click', 0.5),
+    (208, 'processing', 0.14),
+    (221, 'success', 0.5),
+    (222, 'confetti', 0.45),
+    (223, 'pop', 0.3),
+    (238, 'whoosh', 0.3),
+    (246, 'whoosh_fast', 0.25),
+    (262, 'whoosh_big', 0.42),
+    (270, 'tick', 0.1),
+    (275, 'tick', 0.1),
+    (280, 'tick', 0.1),
+    (285, 'tick', 0.1),
+    (292, 'pop', 0.12),
+    (296, 'impact_soft', 0.42),
+    (297, 'shimmer', 0.24),
+    (300, 'pop', 0.12),
+    (336, 'glint', 0.14),
+    (396, 'glint', 0.14),
 ]
 
 
