@@ -11,29 +11,45 @@ A 40-second UI motion showreel of a viewer joining the **[Cloud Codes](https://y
 
 ## End screen (15 s)
 
-A SaaS-promo-style end screen built from the real YouTube interface. The structure:
-- **0–1 s:** your logo draws itself on a Figma-style dotted canvas.
-- **1–3 s:** the real Cloud Codes channel page rises in.
-- **3–9 s:** an orange Figma "You" cursor, with selection boxes and step captions, clicks **Subscribe** → bell menu → **All**, then **Join** → the membership dialog → *Welcome to the membership!*
-- **9–10 s:** the UI lifts off the page and snaps into an end-screen layout: "Thanks for watching.", the channel card with Subscribe and Join, member perks, and your two latest uploads.
-- **10–15 s:** the layout holds perfectly still, so YouTube's clickable elements can sit on top.
+One idea: a single dark card on an orange studio backdrop that never leaves the screen. It only changes shape, so there are no cuts.
+
+| Time | What happens |
+| --- | --- |
+| 0:00 | A line sweeps in from the left and draws the Cloud Codes logo |
+| 0:01.3 | The camera pulls back: the logo was the avatar on the real channel page |
+| 0:03.3 | The card tightens to the channel header, and **Subscribe** is pressed |
+| 0:05.4 | **Join** is pressed, and the card reshapes into the membership card with its perks |
+| 0:08.7 | The card splits into three: the channel card and two video slots |
+| 0:10 | Everything holds still for YouTube's clickable elements |
 
 [![Cloud Codes end screen](out/preview/end-screen.jpg)](out/cloud-codes-end-screen.mp4)
 
+1920×1080, 60 fps, sound effects only (no music).
+
+**Placing YouTube's end-screen elements.** In YouTube Studio → Editor → End screen, start the elements **5 seconds before the end** (0:10 of this clip). They cover the logo and the two dimmed thumbnails exactly:
+
+![Where YouTube's elements go: Subscribe on the logo, two videos on the slots](out/preview/end-screen-placement.jpg)
+
+| Element | Drop it on | Left edge | Top edge | Size at 1080p |
+| --- | --- | --- | --- | --- |
+| Subscribe | the logo | 475 px (24.7 %) | 240 px (22.2 %) | 296 px circle |
+| Video | the upper slot | 1188 px (61.9 %) | 164 px (15.2 %) | 620 × 349 px |
+| Video | the lower slot | 1188 px (61.9 %) | 567 px (52.5 %) | 620 × 349 px |
+
+**Rendering**
+
 ```bash
-npm run audio:endscreen    # rebuilds public/audio/endscreen-mix.wav
-npm run render:endscreen   # → out/cloud-codes-end-screen.mp4
+pip install numpy scipy pillow opencv-python-headless
+npm run audio:endscreen      # sound design → public/audio/endscreen-mix.wav
+npm run render:endscreen     # full quality → out/cloud-codes-end-screen.mp4 (several minutes)
+npm run draft:endscreen      # quick look   → out/draft.mp4
 ```
 
-**Placing YouTube's end-screen elements:** in YouTube Studio → Editor → End screen, start the elements at **0:10** of this clip. The frame is 1920×1080.
-
-| Element | Place it over | Position |
-| --- | --- | --- |
-| Subscribe | the round logo in the channel card | about 8 % from the left, 50 % from the top |
-| Video (e.g. *Best for viewer*) | the WATCH NEXT thumbnail | right column, top |
-| Video (*Most recent upload*) | the LATEST UPLOAD thumbnail | right column, bottom |
-
-Everything comes from the channel via `npm run fetch-brand`: avatar, banner, thumbnails, titles, views, subscriber count and link. The membership level, price and perks shown in the dialog are in `MEMBERSHIP` in [`src/endscreen/youtube.tsx`](src/endscreen/youtube.tsx).
+- **Motion blur** is real, not a filter: each frame is the average of up to 48 moments inside a 180° shutter, blended in linear light ([`scripts/render-endscreen.mjs`](scripts/render-endscreen.mjs)).
+- **Timing and layout** live in one place, [`src/endscreen/scene.ts`](src/endscreen/scene.ts). The picture, the motion blur and the sound all read from it, so changing a beat there moves everything together.
+- **The interface** is measured from the live channel page (December 2026). Its text is drawn as outlines so it glides instead of shimmering. After changing characters or fonts, run `python3 scripts/make_glyphs.py` (needs `pip install fonttools brotli uharfbuzz`). The orange backdrop is painted by `scripts/make_stage.py`.
+- **Perks** on the membership card are in [`src/endscreen/perks.ts`](src/endscreen/perks.ts). No price is shown. Counts, thumbnails and the “Popular videos” shelf come from `npm run fetch-brand`.
+- **Sound effects** in `public/sfx/` are from the [SFX Kit by Wyzowl](https://wyzowl.com/sfx-kit/) (CC0, no credit required). The moving air is generated from the film's own speed curves by [`scripts/generate_endscreen_audio.py`](scripts/generate_endscreen_audio.py).
 
 ## Storyboard
 
@@ -102,6 +118,7 @@ Sound-effect timing lives in [`src/audio/cues.ts`](src/audio/cues.ts). The music
 
 ```
 src/
+  endscreen/           the 15 s end screen (scene.ts = timing and layout, Film.tsx = picture, yt/ = YouTube interface)
   Reel.tsx             main composition (scenes + HUD + grain + soundtrack)
   config/              timing (beat grid) and channel data
   lib/                 3D camera, easing and spring helpers
@@ -110,6 +127,7 @@ src/
   scenes/              Hook · BrowserAct · Drop · Perks · Outro
   audio/               soundtrack + SFX cue sheet
 scripts/
+  render-endscreen.mjs motion-blur renderer for the end screen (blend_frames.py averages the samples)
   generate_audio.py    procedural music + SFX synthesiser and master mix
   export-cues.mjs      exports the cue sheet for the mixer
   stills.mjs           batch still renderer for frame review

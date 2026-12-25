@@ -11,8 +11,9 @@
     "typecheck": "tsc --noEmit",
     "fetch-brand": "python3 scripts/fetch_brand.py",
     "brand-colors": "python3 scripts/fetch_brand.py --colors-only",
-    "render:endscreen": "remotion render src/index.ts EndScreen out/cloud-codes-end-screen.mp4",
-    "audio:endscreen": "python3 scripts/generate_endscreen_audio.py"
+    "render:endscreen": "node scripts/render-endscreen.mjs --clean",
+    "audio:endscreen": "node scripts/export-endscreen-cues.mjs && python3 scripts/generate_endscreen_audio.py",
+    "draft:endscreen": "node scripts/render-endscreen.mjs --draft --clean"
   },
   "dependencies": {
     "@remotion/cli": "4.0.530",

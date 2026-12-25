@@ -10,9 +10,11 @@ yt3.ggpht.com and i.ytimg.com):
   public/brand/avatar.jpg        channel logo (900 px)
   public/brand/banner.jpg        channel banner
   public/brand/thumb-1..8.jpg    latest video thumbnails
+  public/brand/popular/1..6.jpg  the "Popular videos" shelf (used by the end screen)
 and writes src/config/live.json with the channel name, handle, subscriber and
 video counts, description, latest titles / views / upload age / durations and
 a colour palette extracted from the logo (requires Pillow for the palette).
+The shelf's titles go to src/config/popular.json.
 Everything degrades gracefully: whatever cannot be fetched keeps its stand-in.
 """
 
@@ -29,6 +31,7 @@ import xml.etree.ElementTree as ET
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..')
 BRAND_DIR = os.path.join(ROOT, 'public', 'brand')
 LIVE_JSON = os.path.join(ROOT, 'src', 'config', 'live.json')
+POPULAR_JSON = os.path.join(ROOT, 'src', 'config', 'popular.json')
 
 # Overridable for offline tests.
 YT = os.environ.get('YT_BASE', 'https://www.youtube.com')
@@ -257,6 +260,36 @@ def fetch_videos(handle, channel_id, limit=8):
     return videos[:limit]
 
 
+def fetch_popular(handle, limit=6):
+    """The "Popular videos" shelf on the channel's home tab, in the short form YouTube shows there."""
+    try:
+        data = initial_data(get(f'{YT}/{handle}')) or {}
+    except (urllib.error.URLError, TimeoutError) as err:
+        print(f'  ! popular shelf: {err}')
+        return []
+    shelf = next((d['shelfRenderer'] for d in walk(data)
+                  if 'shelfRenderer' in d and 'popular' in (text_of(d['shelfRenderer'].get('title')) or '').lower()), None)
+    videos = []
+    for d in walk(shelf.get('content') if shelf else None):
+        card = d.get('lockupViewModel')
+        title = next((t for x in walk(card) if (t := text_of(x.get('title')))), None) if card else None
+        if not title:
+            continue
+        find = lambda part, rx: next((m for t in strings(card.get(part)) if (m := re.fullmatch(rx, t.strip()))), None)
+        length = find('contentImage', r'\d{1,2}:\d{2}(?::\d{2})?')
+        # “194K” or “950 views”, but no bare number: those are internal ids
+        views = find('metadata', r'([\d.,]+[KMB])(?: views)?') or find('metadata', r'([\d.,]+) views?')
+        age = find('metadata', r'(\d+) ?(mo|y|w|d|h|m|s)[a-z]* ago')
+        videos.append({
+            'id': card.get('contentId'),
+            'duration': length.group(0) if length else '',
+            'title': title,
+            'views': views.group(1) if views else '',
+            'age': f'{age.group(1)}{age.group(2)} ago' if age else '',
+        })
+    return [v for v in videos if v['id'] and v['duration'] and v['views']][:limit]
+
+
 # ─────────────────────────── palette ───────────────────────────
 
 def extract_palette(path, n=3):
@@ -388,6 +421,16 @@ def main():
         target = os.path.join(BRAND_DIR, f'thumb-{i + 1}.jpg')
         if not save(f"{THUMB}/vi/{v['id']}/maxresdefault.jpg", target):
             save(f"{THUMB}/vi/{v['id']}/hqdefault.jpg", target)
+
+    popular = fetch_popular(handle)
+    if len(popular) == 6:  # the shelf is only useful complete
+        os.makedirs(os.path.join(BRAND_DIR, 'popular'), exist_ok=True)
+        if all([save(f"{THUMB}/vi/{v['id']}/hq720.jpg", os.path.join(BRAND_DIR, 'popular', f'{i + 1}.jpg'))
+                for i, v in enumerate(popular)]):
+            with open(POPULAR_JSON, 'w') as f:
+                json.dump(popular, f, indent=2, ensure_ascii=False)
+                f.write('\n')
+            print(f'  ✓ {os.path.relpath(POPULAR_JSON, ROOT)}')
 
     update = {
         'channel': {k: v for k, v in info.items() if v},

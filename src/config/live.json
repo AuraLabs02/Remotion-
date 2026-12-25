@@ -4,62 +4,62 @@
     "url": "youtube.com/@Cloud-Codes",
     "name": "Cloud Codes",
     "description": "Cloud Codes is dedicated to cloud engineering, AI automation, DevOps, and modern software development. Learn how to build scalable systems, automate workflows, deploy applications, and master the tools used by professional developers and cloud engineers. 🚀 Cloud Engineering ⚡ AI & Automation ☁️ DevOps & Infrastructure 💻 Software Development BUILD. SOLVE. DEPLOY.",
-    "subscribers": "46.1K subscribers",
-    "videoCount": "562 videos",
+    "subscribers": "46.6K subscribers",
+    "videoCount": "601 videos",
     "link": "x.com/cloud_codes",
     "moreLinks": "and 1 more link"
   },
   "videos": [
     {
-      "title": "A New Language Says It Beats C++ and Rust by 15x (Goose)",
-      "views": "327 views",
-      "age": "2 hours ago",
-      "duration": "10:44"
+      "title": "This Free Tool Claims 83× Faster Local AI (NeuralSplice)",
+      "views": "11 thousand views",
+      "age": "11 hours ago",
+      "duration": "10:29"
     },
     {
-      "title": "Everyone Says \"Open Weights Are Free Speech.\" No Court Has.",
-      "views": "626 views",
-      "age": "5 hours ago",
-      "duration": "8:36"
+      "title": "AI Is Killing Your First Developer Job (Do This Instead)",
+      "views": "888 views",
+      "age": "14 hours ago",
+      "duration": "9:29"
     },
     {
-      "title": "Tiny Local AI Just Hit Its Tipping Point (Nanbeige 4.3)",
-      "views": "2.4K views",
-      "age": "9 hours ago",
-      "duration": "13:57"
+      "title": "Stop Using Agent Swarms. They Make Claude Dumber",
+      "views": "1.3 thousand views",
+      "age": "18 hours ago",
+      "duration": "9:53"
     },
     {
-      "title": "Run Qwen 4 35B on a $16 CPU (No GPU Needed)",
-      "views": "6.9K views",
+      "title": "Your Claude Skills Aren’t as Safe as You Think",
+      "views": "1.1 thousand views",
       "age": "1 day ago",
-      "duration": "8:48"
+      "duration": "10:19"
     },
     {
-      "title": "Run a 220B AI Model on a 16 GB Gaming GPU",
-      "views": "4.5K views",
+      "title": "NVIDIA Cascade 3 vs Qwen 4: Which Belongs on Your GPU?",
+      "views": "3.7 thousand views",
       "age": "1 day ago",
-      "duration": "10:16"
+      "duration": "10:33"
     },
     {
-      "title": "Run Inkling 2 Mini in 5.4 GB of RAM on Your Laptop",
-      "views": "4K views",
+      "title": "This Claude Protest Could Get You Banned",
+      "views": "6.3 thousand views",
+      "age": "1 day ago",
+      "duration": "9:12"
+    },
+    {
+      "title": "Anthropic’s Model 7 Is Quietly Terrifying",
+      "views": "1.7 thousand views",
+      "age": "1 day ago",
+      "duration": "9:17"
+    },
+    {
+      "title": "A Smarter Model Can Make Your AI Team Worse",
+      "views": "1.1 thousand views",
       "age": "2 days ago",
-      "duration": "10:11"
-    },
-    {
-      "title": "Qwen 4 35B vs Qwen 3.8 27B on 16GB GPU: Upgrade or Downgrade?",
-      "views": "4.7K views",
-      "age": "2 days ago",
-      "duration": "13:22"
-    },
-    {
-      "title": "Qwen 4 35B Locally: 191 Tokens/Sec on AMD",
-      "views": "4.8K views",
-      "age": "3 days ago",
-      "duration": "10:09"
+      "duration": "9:03"
     }
   ],
-  "fetchedAt": "2026-12-12T19:07:27+00:00",
+  "fetchedAt": "2026-12-25T04:01:39+00:00",
   "palette": [
     "#ff9028",
     "#f44504",
